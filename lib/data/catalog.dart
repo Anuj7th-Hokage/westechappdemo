@@ -114,7 +114,7 @@ class CommonBinQr {
   static const value = 'WASTECH-BIN-QR';
 }
 
-/// Same collection form for every scanned bin.
+/// Collection form: one Wet field + Dry subparts (Plastic, Cardboard, …).
 class CollectionCategories {
   static const wet = 'Wet Waste';
   static const plastic = 'Plastic';
@@ -124,7 +124,7 @@ class CollectionCategories {
 
   static const all = [wet, plastic, cardboard, thermocol, other];
 
-  /// Dry waste is everything except wet waste.
+  /// Dry waste subparts (everything except wet).
   static const dry = [plastic, cardboard, thermocol, other];
 }
 

@@ -10,6 +10,7 @@ import 'package:wastech_field/state/session_controller.dart';
 import 'package:wastech_field/theme/app_theme.dart';
 import 'package:wastech_field/utils/app_dates.dart';
 import 'package:wastech_field/utils/duty.dart';
+import 'package:wastech_field/utils/route_bin_slots.dart';
 import 'package:wastech_field/utils/toast.dart';
 import 'package:wastech_field/widgets/common.dart';
 
@@ -312,7 +313,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                     loading: _loadingStops,
                     stops: _stops,
                     hasRoute: _routeId != null,
-                    slotLabel: _shift.timingLine,
+                    slotLabels: RouteBinSlots.forWindow(
+                      windowStart: _shift.windowStart,
+                      windowEnd: _shift.windowEnd,
+                      count: _stops.length,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -421,13 +426,18 @@ class _BinList extends StatelessWidget {
     required this.loading,
     required this.stops,
     required this.hasRoute,
-    required this.slotLabel,
+    required this.slotLabels,
   });
 
   final bool loading;
   final List<RouteStopView> stops;
   final bool hasRoute;
-  final String slotLabel;
+  final List<String> slotLabels;
+
+  String _slotFor(int index) {
+    if (index < 0 || index >= slotLabels.length) return '';
+    return slotLabels[index];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -456,7 +466,7 @@ class _BinList extends StatelessWidget {
           _BinTile(
             index: i + 1,
             stop: stops[i],
-            slotLabel: slotLabel,
+            slotLabel: _slotFor(i),
           ),
         ],
       ],

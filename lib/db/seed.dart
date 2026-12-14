@@ -172,23 +172,24 @@ Future<void> _seed(DatabaseExecutor db) async {
     'shift': DutyShifts.all[2].label,
   });
 
+  // 20-minute slots inside each route's default 2-hour duty window.
   final stops = [
-    _stop(1, 1, 1, 1, '07:00 AM', 'T1 Canteen'),
-    _stop(2, 1, 2, 2, '07:20 AM', 'Main Entrance'),
-    _stop(3, 1, 3, 3, '07:40 AM', 'Staff Canteen'),
-    _stop(4, 1, 8, 4, '08:00 AM', 'Security Gate'),
-    _stop(5, 1, 13, 5, '08:20 AM', 'Passenger Waiting Area'),
-    _stop(6, 1, 14, 6, '08:40 AM', 'Staff Parking Area'),
-    _stop(7, 2, 9, 1, '09:00 AM', 'Cargo Office'),
-    _stop(8, 2, 4, 2, '09:20 AM', 'Vehicle Service Area'),
-    _stop(9, 2, 5, 3, '09:40 AM', 'Cargo Warehouse'),
-    _stop(10, 2, 6, 4, '10:00 AM', 'Loading Bay'),
-    _stop(11, 2, 15, 5, '10:20 AM', 'Security Camp'),
-    _stop(12, 3, 7, 1, '11:00 AM', 'Waste Yard'),
-    _stop(13, 3, 12, 2, '11:20 AM', 'Maintenance Workshop'),
-    _stop(14, 3, 10, 3, '11:40 AM', 'Staff Residential Block A'),
-    _stop(15, 3, 11, 4, '12:00 PM', 'Central Garden'),
-    _stop(16, 3, 16, 5, '12:20 PM', 'Waste Management Office'),
+    _stop(1, 1, 1, 1, '10:00 AM', 'T1 Canteen'),
+    _stop(2, 1, 2, 2, '10:20 AM', 'Main Entrance'),
+    _stop(3, 1, 3, 3, '10:40 AM', 'Staff Canteen'),
+    _stop(4, 1, 8, 4, '11:00 AM', 'Security Gate'),
+    _stop(5, 1, 13, 5, '11:20 AM', 'Passenger Waiting Area'),
+    _stop(6, 1, 14, 6, '11:40 AM', 'Staff Parking Area'),
+    _stop(7, 2, 9, 1, '12:00 PM', 'Cargo Office'),
+    _stop(8, 2, 4, 2, '12:20 PM', 'Vehicle Service Area'),
+    _stop(9, 2, 5, 3, '12:40 PM', 'Cargo Warehouse'),
+    _stop(10, 2, 6, 4, '01:00 PM', 'Loading Bay'),
+    _stop(11, 2, 15, 5, '01:20 PM', 'Security Camp'),
+    _stop(12, 3, 7, 1, '02:00 PM', 'Waste Yard'),
+    _stop(13, 3, 12, 2, '02:20 PM', 'Maintenance Workshop'),
+    _stop(14, 3, 10, 3, '02:40 PM', 'Staff Residential Block A'),
+    _stop(15, 3, 11, 4, '03:00 PM', 'Central Garden'),
+    _stop(16, 3, 16, 5, '03:20 PM', 'Waste Management Office'),
   ];
   for (final stop in stops) {
     await db.insert('route_stops', stop);

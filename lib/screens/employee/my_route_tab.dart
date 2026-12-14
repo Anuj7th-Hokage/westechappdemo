@@ -10,6 +10,7 @@ import 'package:wastech_field/state/list_refresh.dart';
 import 'package:wastech_field/theme/app_theme.dart';
 import 'package:wastech_field/state/session_controller.dart';
 import 'package:wastech_field/utils/app_dates.dart';
+import 'package:wastech_field/utils/route_bin_slots.dart';
 import 'package:wastech_field/utils/weight_entry_lookup.dart';
 import 'package:wastech_field/widgets/common.dart';
 
@@ -571,7 +572,7 @@ class _FinishedTaskCardState extends State<_FinishedTaskCard> {
                   const SizedBox(height: 8),
                   _RouteBinsBlock(
                     stops: widget.stops,
-                    slotLabel: window,
+                    slotLabels: RouteBinSlots.forTask(widget.task, widget.stops.length),
                   ),
                 ],
                 const SizedBox(height: 8),
@@ -766,7 +767,7 @@ class _TaskCardState extends State<_TaskCard> {
                   const SizedBox(height: 8),
                   _RouteBinsBlock(
                     stops: widget.stops,
-                    slotLabel: window,
+                    slotLabels: RouteBinSlots.forTask(widget.task, widget.stops.length),
                   ),
                 ],
                 if (!done) ...[
@@ -797,11 +798,16 @@ class _TaskCardState extends State<_TaskCard> {
 class _RouteBinsBlock extends StatelessWidget {
   const _RouteBinsBlock({
     required this.stops,
-    required this.slotLabel,
+    required this.slotLabels,
   });
 
   final List<RouteStopView> stops;
-  final String slotLabel;
+  final List<String> slotLabels;
+
+  String _slotFor(int index) {
+    if (index < 0 || index >= slotLabels.length) return '';
+    return slotLabels[index];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -840,10 +846,10 @@ class _RouteBinsBlock extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      if (slotLabel.trim().isNotEmpty) ...[
+                      if (_slotFor(i).trim().isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          slotLabel.trim(),
+                          _slotFor(i).trim(),
                           style: styles.bodySmall?.copyWith(
                             color: AppColors.muted,
                             fontWeight: FontWeight.w600,

@@ -2,7 +2,7 @@ import 'package:wastech_field/data/catalog.dart';
 
 /// Rolls any stored waste line into the collection form fields.
 /// Plastic, cardboard, and thermocol stay themselves. Wet lines stay wet.
-/// Every other type is counted as Other.
+/// Every other dry type is counted as Other.
 class CollectionBreakdown {
   const CollectionBreakdown._();
 
@@ -35,6 +35,17 @@ class CollectionBreakdown {
       found.putIfAbsent(bucket, () => photo);
     }
     return found;
+  }
+
+  /// First photo found in a stored breakdown string, if any.
+  static String? firstPhoto(String raw) {
+    for (final part in raw.split(' · ')) {
+      final match = _part.firstMatch(part.trim());
+      if (match == null) continue;
+      final photo = match.group(3);
+      if (photo != null && photo.isNotEmpty) return photo;
+    }
+    return null;
   }
 
   static String bucketFor(String label) {

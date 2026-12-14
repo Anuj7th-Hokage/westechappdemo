@@ -16,6 +16,7 @@ import 'package:wastech_field/state/session_controller.dart';
 import 'package:wastech_field/theme/app_theme.dart';
 import 'package:wastech_field/utils/app_dates.dart';
 import 'package:wastech_field/utils/duty.dart';
+import 'package:wastech_field/utils/route_bin_slots.dart';
 import 'package:wastech_field/utils/weight_entry_lookup.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -1102,18 +1103,26 @@ class _RouteRowState extends State<_RouteRow> {
               )
             else if (widget.stops.isNotEmpty) ...[
               const SizedBox(height: 8),
-              for (var i = 0; i < widget.stops.length; i++) ...[
-                if (i > 0) const SizedBox(height: 8),
-                _TodayBinRow(
-                  stop: widget.stops[i],
-                  slotLabel: widget.task.assignedWindow,
-                  entry: widget.entryFor(widget.stops[i]),
-                  onTap: () => widget.onBinTap(
-                    widget.stops[i],
-                    widget.entryFor(widget.stops[i]),
-                  ),
-                ),
-              ],
+              ...() {
+                final slots = RouteBinSlots.forTask(
+                  widget.task,
+                  widget.stops.length,
+                );
+                return [
+                  for (var i = 0; i < widget.stops.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    _TodayBinRow(
+                      stop: widget.stops[i],
+                      slotLabel: i < slots.length ? slots[i] : '',
+                      entry: widget.entryFor(widget.stops[i]),
+                      onTap: () => widget.onBinTap(
+                        widget.stops[i],
+                        widget.entryFor(widget.stops[i]),
+                      ),
+                    ),
+                  ],
+                ];
+              }(),
             ],
           ],
         ],

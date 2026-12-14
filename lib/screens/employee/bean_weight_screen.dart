@@ -16,7 +16,8 @@ import 'package:wastech_field/utils/toast.dart';
 import 'package:wastech_field/utils/weight_rules.dart';
 import 'package:wastech_field/widgets/common.dart';
 
-/// Same collection form for every scanned bin.
+/// Same collection form for every scanned bin: Wet + Dry, optional fields,
+/// one optional photo at the end.
 class BeanWeightScreen extends StatefulWidget {
   const BeanWeightScreen({
     super.key,
@@ -55,8 +56,11 @@ class _BeanWeightScreenState extends State<BeanWeightScreen> {
   final _weights = WeightRepository();
   final _tasks = TaskRepository();
   late final List<_Field> _fields;
+  final List<String> _photoPaths = [];
   bool _saving = false;
   bool _loadingExisting = false;
+
+  static const _photoSep = '|';
 
   @override
   void initState() {
@@ -106,32 +110,56 @@ class _BeanWeightScreenState extends State<BeanWeightScreen> {
     final raw = (entry.hazardousItem ?? '').trim();
     if (raw.startsWith('Nothing found')) return;
     final filled = _fields.any(
-      (field) =>
-          field.controller.text.trim().isNotEmpty ||
-          (field.photoPath != null && field.photoPath!.isNotEmpty),
+      (field) => field.controller.text.trim().isNotEmpty,
     );
-    if (filled) return;
-    // Older records stored retired waste types. Fill the shared form for those.
+    if (filled || _photoPaths.isNotEmpty) return;
     if (raw.isEmpty && !CompletedBinDemoDisplay.useDemoDetail(entry)) return;
     for (final field in _fields) {
       final kg = CompletedBinDemoDisplay.kgForBin(entry.binId, field.label);
       field.controller.text = kg.toStringAsFixed(1);
-      field.photoPath = CompletedBinDemoDisplay.demoPhotoPathFor(entry.binId);
     }
+    _photoPaths
+      ..clear()
+      ..add(CompletedBinDemoDisplay.demoPhotoPathFor(entry.binId));
   }
 
   void _applyExisting(WeightEntry entry) {
     final raw = (entry.hazardousItem ?? '').trim();
-    if (raw.isEmpty || raw.startsWith('Nothing found')) return;
+    final savedPhotos = _decodePhotos(
+      entry.photoPath ?? CollectionBreakdown.firstPhoto(raw),
+    );
+    if (raw.isEmpty || raw.startsWith('Nothing found')) {
+      if (savedPhotos.isNotEmpty) {
+        _photoPaths
+          ..clear()
+          ..addAll(savedPhotos);
+      }
+      return;
+    }
     final sums = CollectionBreakdown.totals(raw);
-    final photos = CollectionBreakdown.photos(raw);
-    if (!sums.values.any((kg) => kg > 0)) return;
     for (final field in _fields) {
       final kg = sums[field.label] ?? 0;
       if (kg > 0) field.controller.text = kg.toStringAsFixed(1);
-      final photo = photos[field.label];
-      if (photo != null && photo.isNotEmpty) field.photoPath = photo;
     }
+    if (savedPhotos.isNotEmpty) {
+      _photoPaths
+        ..clear()
+        ..addAll(savedPhotos);
+    }
+  }
+
+  List<String> _decodePhotos(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    return raw
+        .split(_photoSep)
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+  }
+
+  String? _encodePhotos() {
+    if (_photoPaths.isEmpty) return null;
+    return _photoPaths.join(_photoSep);
   }
 
   @override
@@ -178,7 +206,7 @@ class _BeanWeightScreenState extends State<BeanWeightScreen> {
     return address;
   }
 
-  Future<void> _photo(_Field field) async {
+  Future<void> _addPhoto() async {
     if (widget.readOnly) return;
     var shot = await PhotoStore.pick(ImageSource.camera);
     if (!mounted) return;
@@ -186,7 +214,15 @@ class _BeanWeightScreenState extends State<BeanWeightScreen> {
       showToast(context, 'Camera unavailable. Choose a photo.');
       shot = await PhotoStore.pick(ImageSource.gallery);
     }
-    if (shot.path != null) setState(() => field.photoPath = shot.path);
+    if (shot.path != null) {
+      setState(() => _photoPaths.add(shot.path!));
+    }
+  }
+
+  void _removePhoto(int index) {
+    if (widget.readOnly) return;
+    if (index < 0 || index >= _photoPaths.length) return;
+    setState(() => _photoPaths.removeAt(index));
   }
 
   Future<void> _openBeanQr() async {
@@ -230,13 +266,7 @@ class _BeanWeightScreenState extends State<BeanWeightScreen> {
         }
         kg = parsed;
       }
-      final hasPhoto =
-          field.photoPath != null && field.photoPath!.isNotEmpty;
-      if (kg > 0 && !hasPhoto) {
-        showToast(context, 'Add a photo for ${field.label}');
-        return;
-      }
-      if (kg > 0 || hasPhoto) values[field.label] = kg;
+      if (kg > 0) values[field.label] = kg;
     }
     final total = values.isEmpty
         ? 0.0
@@ -246,24 +276,12 @@ class _BeanWeightScreenState extends State<BeanWeightScreen> {
     try {
       final breakdown = values.isEmpty
           ? 'Nothing found · 0 kg'
-          : values.entries.map((entry) {
-              final field = _fields.firstWhere(
-                (item) => item.label == entry.key,
-              );
-              final photo = field.photoPath;
-              final line =
-                  '${entry.key} ${entry.value.toStringAsFixed(1)} kg';
-              if (photo == null || photo.isEmpty) return line;
-              return '$line <photo>$photo</photo>';
-            }).join(' · ');
-      String? firstPhoto;
-      for (final field in _fields) {
-        final path = field.photoPath;
-        if (path != null && path.isNotEmpty) {
-          firstPhoto = path;
-          break;
-        }
-      }
+          : values.entries
+              .map(
+                (entry) =>
+                    '${entry.key} ${entry.value.toStringAsFixed(1)} kg',
+              )
+              .join(' · ');
       await _weights.upsert(
         WeightEntry(
           source: 'task',
@@ -277,7 +295,7 @@ class _BeanWeightScreenState extends State<BeanWeightScreen> {
             none: total <= 0,
             ewasteDryPoint: false,
           ),
-          photoPath: firstPhoto,
+          photoPath: _encodePhotos(),
           hazardousItem: breakdown,
           ewasteDryPoint: false,
           createdBy: widget.userId,
@@ -332,19 +350,44 @@ class _BeanWeightScreenState extends State<BeanWeightScreen> {
                 const SizedBox(height: 4),
                 Text(
                   readOnly
-                      ? 'Quantities and photos saved for this bin.'
-                      : 'Enter a quantity and add a photo for each type you collected.',
+                      ? 'Quantities saved for this bin.'
+                      : 'Fill what you collected. All fields and photo are optional.',
                   style: styles.bodyMedium?.copyWith(color: AppColors.muted),
                 ),
                 const SizedBox(height: 12),
-                for (final field in _fields) ...[
+                _WeightTypeCard(
+                  field: _fields.firstWhere(
+                    (f) => f.label == CollectionCategories.wet,
+                  ),
+                  readOnly: readOnly,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Dry waste',
+                  style: styles.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Plastic, Cardboard, Thermocol, and Other',
+                  style: styles.bodySmall?.copyWith(color: AppColors.muted),
+                ),
+                const SizedBox(height: 10),
+                for (final label in CollectionCategories.dry) ...[
                   _WeightTypeCard(
-                    field: field,
+                    field: _fields.firstWhere((f) => f.label == label),
                     readOnly: readOnly,
-                    onPhoto: () => _photo(field),
                   ),
                   const SizedBox(height: 10),
                 ],
+                _PhotoCard(
+                  photoPaths: _photoPaths,
+                  readOnly: readOnly,
+                  onAdd: _addPhoto,
+                  onRemove: _removePhoto,
+                ),
+                const SizedBox(height: 10),
                 _TotalsCard(wetKg: _wetKg, dryKg: _dryKg),
               ],
             ),
@@ -472,18 +515,15 @@ class _HeaderCard extends StatelessWidget {
 class _WeightTypeCard extends StatelessWidget {
   const _WeightTypeCard({
     required this.field,
-    required this.onPhoto,
     this.readOnly = false,
   });
 
   final _Field field;
-  final VoidCallback onPhoto;
   final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
     final styles = Theme.of(context).textTheme;
-    final hasPhoto = field.photoPath != null && field.photoPath!.isNotEmpty;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
@@ -546,9 +586,91 @@ class _WeightTypeCard extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhotoCard extends StatelessWidget {
+  const _PhotoCard({
+    required this.photoPaths,
+    required this.onAdd,
+    required this.onRemove,
+    this.readOnly = false,
+  });
+
+  final List<String> photoPaths;
+  final VoidCallback onAdd;
+  final ValueChanged<int> onRemove;
+  final bool readOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final styles = Theme.of(context).textTheme;
+    final hasPhotos = photoPaths.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Photos',
+            style: styles.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Optional — add as many photos as you need',
+            style: styles.bodySmall?.copyWith(color: AppColors.muted),
+          ),
           const SizedBox(height: 10),
-          if (hasPhoto)
-            PhotoBox(path: field.photoPath, height: 120, label: field.label)
+          if (hasPhotos)
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (var i = 0; i < photoPaths.length; i++)
+                  SizedBox(
+                    width: 104,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        PhotoBox(
+                          path: photoPaths[i],
+                          height: 104,
+                          label: 'Photo ${i + 1}',
+                        ),
+                        if (!readOnly)
+                          Positioned(
+                            top: -6,
+                            right: -6,
+                            child: Material(
+                              color: Colors.black87,
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => onRemove(i),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            )
           else
             Container(
               height: 72,
@@ -559,20 +681,16 @@ class _WeightTypeCard extends StatelessWidget {
                 border: Border.all(color: AppColors.line),
               ),
               child: Text(
-                'No photo yet',
+                'No photos yet',
                 style: styles.bodyMedium?.copyWith(color: AppColors.muted),
               ),
             ),
           if (!readOnly) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              onPressed: onPhoto,
-              icon: Icon(
-                hasPhoto
-                    ? Icons.refresh_rounded
-                    : Icons.photo_camera_outlined,
-              ),
-              label: Text(hasPhoto ? 'Change photo' : 'Upload photo'),
+              onPressed: onAdd,
+              icon: const Icon(Icons.add_a_photo_outlined),
+              label: Text(hasPhotos ? 'Add another photo' : 'Add photo'),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(44),
                 shape: RoundedRectangleBorder(
@@ -664,7 +782,6 @@ class _Field {
 
   final String label;
   final controller = TextEditingController();
-  String? photoPath;
 
   void dispose() => controller.dispose();
 }

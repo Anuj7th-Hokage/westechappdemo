@@ -15,7 +15,7 @@ class DatabaseHelper {
     final file = p.join(dir, 'wastech_field.db');
     _db = await openDatabase(
       file,
-      version: 8,
+      version: 9,
       onCreate: (db, version) async {
         await createSchema(db);
       },

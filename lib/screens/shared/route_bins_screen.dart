@@ -12,6 +12,7 @@ import 'package:wastech_field/state/session_controller.dart';
 import 'package:wastech_field/theme/app_theme.dart';
 import 'package:wastech_field/utils/app_dates.dart';
 import 'package:wastech_field/utils/duty.dart';
+import 'package:wastech_field/utils/route_bin_slots.dart';
 import 'package:wastech_field/utils/weight_entry_lookup.dart';
 /// Route detail: header + route_stop bins (Make Empty + QR).
 /// Used for every cleaning route (Terminal Loop A, Cargo & Apron, etc.).
@@ -249,7 +250,7 @@ class _RouteBinsScreenState extends State<RouteBinsScreen> {
                       else
                         _RouteBinJourneyLine(
                           stops: _stops,
-                          slotLabel: _windowLabel(task),
+                          slotLabels: RouteBinSlots.forTask(task, _stops.length),
                           entryFor: _entryFor,
                           allowCollect: widget.allowCollect,
                           busy: _busy,
@@ -422,7 +423,7 @@ void _showBinStatusInfo(
 class _RouteBinJourneyLine extends StatelessWidget {
   const _RouteBinJourneyLine({
     required this.stops,
-    required this.slotLabel,
+    required this.slotLabels,
     required this.entryFor,
     required this.allowCollect,
     required this.busy,
@@ -431,12 +432,17 @@ class _RouteBinJourneyLine extends StatelessWidget {
   });
 
   final List<RouteStopView> stops;
-  final String slotLabel;
+  final List<String> slotLabels;
   final WeightEntry? Function(RouteStopView stop) entryFor;
   final bool allowCollect;
   final bool busy;
   final Future<void> Function(RouteStopView stop) onMakeEmpty;
   final Future<void> Function(RouteStopView stop) onOpenCompleted;
+
+  String _slotFor(int index) {
+    if (index < 0 || index >= slotLabels.length) return '';
+    return slotLabels[index];
+  }
 
   int _currentIndex() {
     for (var i = 0; i < stops.length; i++) {
@@ -475,7 +481,7 @@ class _RouteBinJourneyLine extends StatelessWidget {
         for (var i = 0; i < stops.length; i++)
           _VerticalJourneyBinRow(
             stop: stops[i],
-            slotLabel: slotLabel,
+            slotLabel: _slotFor(i),
             entry: entryFor(stops[i]),
             status: _statusFor(i, entryFor(stops[i]) != null, current),
             isFirst: i == 0,
